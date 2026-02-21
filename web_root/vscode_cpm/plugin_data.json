@@ -1,0 +1,26 @@
+~[tlist_sql;SELECT
+    JSON_ARRAYAGG(
+        JSON_OBJECT(
+            KEY 'path' VALUE cpmpath || '/' || filename,
+            KEY 'plugin' VALUE plugin_name,
+            KEY 'enabled' VALUE enabled
+        ) ORDER BY plugin_name, cpmpath, filename RETURNING CLOB
+    ) AS json_output
+FROM (
+    SELECT DISTINCT
+        pd.NAME AS plugin_name,
+        pd.ISENABLED AS enabled,
+        pa.NAME AS filename,
+        SUBSTR(psmaf.pathname, 10) AS cpmpath
+    FROM PLUGINDEF pd
+    JOIN PLUGINDEFASSET pda ON pd.ID = pda.PLUGINDEFID
+    JOIN PSM_ASSET pa ON pda.ASSETID = pa.ID
+    JOIN (
+        SELECT
+            id,
+            SYS_CONNECT_BY_PATH(NAME, '/') pathname
+        FROM PSM_ASSETFOLDER
+        START WITH LOWER(NAME) = 'web_root'
+        CONNECT BY PRIOR id = parentassetfolder_id
+    ) psmaf ON pa.ASSETFOLDER_ID = psmaf.id
+)]~(json_output)[/tlist_sql]
